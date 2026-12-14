@@ -1,0 +1,253 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0, viewport-fit=cover">
+<title>Fiesta — Today's Checklist</title>
+<style>
+  :root{
+    --bg:#f6f7f9; --panel:#fff; --ink:#1a1d21; --muted:#6c7480; --line:#e7e9ee;
+    --accent:#2563eb; --accent-soft:#eaf0ff; --ok:#16a34a; --ok-soft:#e9f8ef;
+    --shadow:0 1px 2px rgba(16,24,40,.05),0 1px 3px rgba(16,24,40,.07);
+  }
+  @media (prefers-color-scheme:dark){
+    :root{--bg:#0f1115;--panel:#1a1d23;--ink:#eceef1;--muted:#99a1ad;--line:#2a2e37;
+      --accent:#6ea0ff;--accent-soft:#1e2740;--ok:#4ade80;--ok-soft:#14271b;
+      --shadow:0 1px 2px rgba(0,0,0,.35);}
+  }
+  *{box-sizing:border-box;-webkit-tap-highlight-color:transparent}
+  html,body{margin:0;padding:0}
+  body{font-family:-apple-system,BlinkMacSystemFont,"Segoe UI",Roboto,Helvetica,Arial,sans-serif;
+    background:var(--bg);color:var(--ink);line-height:1.4;-webkit-font-smoothing:antialiased}
+  .wrap{max-width:620px;margin:0 auto;padding:18px 16px calc(40px + env(safe-area-inset-bottom))}
+
+  header{display:flex;align-items:flex-start;justify-content:space-between;gap:10px;margin-bottom:6px}
+  .store{font-size:13px;font-weight:700;letter-spacing:.04em;text-transform:uppercase;color:var(--muted)}
+  h1{margin:2px 0 0;font-size:25px;font-weight:800;letter-spacing:-.02em}
+  .who{flex-shrink:0;text-align:right}
+  .who .name{font-weight:700;font-size:15px}
+  .who .change{display:block;color:var(--accent);font-size:12.5px;font-weight:600;cursor:pointer;margin-top:1px}
+
+  .progress{margin:14px 0 4px}
+  .bar{height:9px;background:var(--line);border-radius:999px;overflow:hidden}
+  .bar>i{display:block;height:100%;width:0;background:var(--ok);border-radius:999px;transition:width .35s}
+  .ptext{font-size:13px;color:var(--muted);margin-top:6px;font-weight:600}
+
+  .area{font-size:12px;font-weight:800;letter-spacing:.05em;text-transform:uppercase;color:var(--muted);margin:20px 4px 8px}
+  ul{list-style:none;margin:0;padding:0}
+  li.task{display:flex;align-items:center;gap:13px;background:var(--panel);border:1px solid var(--line);
+    border-radius:13px;padding:14px;margin-bottom:9px;box-shadow:var(--shadow);cursor:pointer;transition:border-color .12s}
+  li.task:active{border-color:var(--accent)}
+  li.task.done{background:var(--ok-soft);border-color:transparent}
+  .box{flex-shrink:0;width:26px;height:26px;border-radius:50%;border:2.5px solid var(--line);
+    display:flex;align-items:center;justify-content:center;transition:.12s}
+  li.task.done .box{background:var(--ok);border-color:var(--ok)}
+  .box svg{width:14px;height:14px;display:none}
+  li.task.done .box svg{display:block}
+  .tbody{flex:1;min-width:0}
+  .tname{font-size:16px;font-weight:600}
+  li.task.done .tname{color:var(--muted)}
+  .tsub{font-size:12.5px;color:var(--muted);margin-top:2px;display:none}
+  li.task.done .tsub{display:block;color:var(--ok)}
+  .tip{font-size:12.5px;color:var(--muted);margin-top:2px}
+
+  /* name picker */
+  .pick{position:fixed;inset:0;background:var(--bg);display:flex;flex-direction:column;z-index:20;padding:28px 18px;overflow:auto}
+  .pick h2{font-size:22px;font-weight:800;margin:6px 0 4px;text-align:center}
+  .pick p{color:var(--muted);text-align:center;margin:0 0 22px;font-size:14px}
+  .names{display:grid;grid-template-columns:repeat(auto-fill,minmax(130px,1fr));gap:10px;max-width:460px;margin:0 auto;width:100%}
+  .names button{border:1px solid var(--line);background:var(--panel);color:var(--ink);border-radius:13px;
+    padding:18px 10px;font-size:16px;font-weight:700;cursor:pointer;box-shadow:var(--shadow)}
+  .names button:active{border-color:var(--accent);background:var(--accent-soft)}
+
+  .state{text-align:center;color:var(--muted);padding:46px 16px;font-size:15px}
+  .state .big{font-size:34px;margin-bottom:10px}
+  .allok{text-align:center;padding:26px 16px;color:var(--ok);font-weight:700;font-size:16px}
+  .toast{position:fixed;left:50%;bottom:calc(20px + env(safe-area-inset-bottom));transform:translateX(-50%);
+    background:var(--ink);color:var(--bg);padding:9px 16px;border-radius:999px;font-size:13.5px;font-weight:600;
+    opacity:0;pointer-events:none;transition:opacity .2s;z-index:30;max-width:90%}
+  .toast.show{opacity:.95}
+  footer{margin-top:26px;text-align:center;color:var(--muted);font-size:12px}
+  .foot-link{color:var(--accent);cursor:pointer;font-weight:600}
+</style>
+</head>
+<body>
+<div class="wrap">
+  <header>
+    <div>
+      <div class="store" id="store">Fiesta</div>
+      <h1 id="dateLabel">Today's Checklist</h1>
+    </div>
+    <div class="who" id="who" style="display:none">
+      <span class="name" id="whoName"></span>
+      <span class="change" id="changeName">Not you?</span>
+    </div>
+  </header>
+
+  <div class="progress" id="progress" style="display:none">
+    <div class="bar"><i id="barFill"></i></div>
+    <div class="ptext" id="ptext"></div>
+  </div>
+
+  <div id="list"><div class="state"><div class="big">⏳</div>Loading today's list…</div></div>
+
+  <footer>
+    Shared with the whole team · <span class="foot-link" id="refreshLink">Refresh</span>
+  </footer>
+</div>
+
+<!-- name picker overlay -->
+<div class="pick" id="pick" style="display:none">
+  <h2>Who's checking in?</h2>
+  <p>Tap your name to start your shift.</p>
+  <div class="names" id="names"></div>
+</div>
+
+<div class="toast" id="toast"></div>
+
+<script>
+(function(){
+  "use strict";
+  // Shared backend (same Google Sheet/Apps Script as TeamDay; no-PIN simple endpoints)
+  var API_URL = 'https://script.google.com/macros/s/AKfycbxCSJuHjTXPGbVAsc1mBkczgOLzUMwxxn727EWCzYFDhvp7CR3tZW50f-QC3gDqDqCnBQ/exec';
+  var NAME_KEY = 'fiesta.simple.name';
+
+  var me = null;
+  try{ me = localStorage.getItem(NAME_KEY) || null; }catch(e){}
+  var tasks = [], doneMap = {}, roster = [], loaded = false, busy = {};
+
+  function esc(s){ return (s==null?'':String(s)).replace(/[&<>"']/g,function(c){return {'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c];}); }
+
+  function api(body){
+    return fetch(API_URL,{method:'POST',headers:{'Content-Type':'text/plain;charset=utf-8'},
+      body:JSON.stringify(body),redirect:'follow'}).then(function(r){return r.json();});
+  }
+
+  function toast(msg){
+    var t=document.getElementById('toast'); t.textContent=msg; t.classList.add('show');
+    clearTimeout(t._h); t._h=setTimeout(function(){t.classList.remove('show');},1800);
+  }
+
+  function fmtTime(iso){
+    try{ var d=new Date(iso); if(isNaN(d)) return '';
+      return d.toLocaleTimeString(undefined,{hour:'numeric',minute:'2-digit'}); }catch(e){ return ''; }
+  }
+
+  function setDate(){
+    document.getElementById('dateLabel').textContent =
+      new Date().toLocaleDateString(undefined,{weekday:'long',month:'long',day:'numeric'});
+  }
+
+  function renderWho(){
+    var w=document.getElementById('who');
+    if(me){ w.style.display='block'; document.getElementById('whoName').textContent=me; }
+    else { w.style.display='none'; }
+  }
+
+  function render(){
+    renderWho();
+    var listEl=document.getElementById('list');
+    if(!loaded){ return; }
+    if(!tasks.length){
+      listEl.innerHTML='<div class="state"><div class="big">🗒️</div>No tasks set up yet. Add them on the TeamDay sheet.</div>';
+      document.getElementById('progress').style.display='none';
+      return;
+    }
+    // progress
+    var doneCount=tasks.filter(function(t){return doneMap[t.id];}).length;
+    document.getElementById('progress').style.display='block';
+    document.getElementById('barFill').style.width=(tasks.length?Math.round(doneCount/tasks.length*100):0)+'%';
+    document.getElementById('ptext').textContent=doneCount+' of '+tasks.length+' done'+(doneCount===tasks.length?' — all clear! 🎉':'');
+
+    // group by area, preserve order
+    var order=[], groups={};
+    tasks.forEach(function(t){ var a=t.area||'Tasks'; if(!groups[a]){groups[a]=[];order.push(a);} groups[a].push(t); });
+    var html='';
+    order.forEach(function(a){
+      if(order.length>1 || a!=='Tasks') html+='<div class="area">'+esc(a)+'</div>';
+      html+='<ul>';
+      groups[a].forEach(function(t){
+        var d=doneMap[t.id];
+        html+='<li class="task'+(d?' done':'')+'" data-id="'+esc(t.id)+'">'
+          +'<div class="box"><svg viewBox="0 0 24 24" fill="none" stroke="#fff" stroke-width="3.5" stroke-linecap="round" stroke-linejoin="round"><polyline points="20 6 9 17 4 12"/></svg></div>'
+          +'<div class="tbody"><div class="tname">'+esc(t.task)+'</div>'
+          +(d?'<div class="tsub">✓ '+esc(d.by)+(d.time?' · '+esc(fmtTime(d.time)):'')+'</div>'
+             :(t.tip?'<div class="tip">'+esc(t.tip)+'</div>':''))
+          +'</div></li>';
+      });
+      html+='</ul>';
+    });
+    listEl.innerHTML=html;
+    [].forEach.call(listEl.querySelectorAll('li.task'),function(li){
+      li.addEventListener('click',function(){ toggle(li.getAttribute('data-id')); });
+    });
+  }
+
+  function toggle(id){
+    if(!me){ openPicker(); return; }
+    if(busy[id]) return;
+    var wasDone = !!doneMap[id];
+    // optimistic
+    if(wasDone){ delete doneMap[id]; } else { doneMap[id]={by:me,time:new Date().toISOString()}; }
+    busy[id]=true; render();
+    api({action:'simpleact', type: wasDone?'undo':'done', taskId:id, name:me}).then(function(res){
+      busy[id]=false;
+      if(res && res.done){ doneMap = res.done; }
+      render();
+    }).catch(function(){
+      busy[id]=false;
+      // revert on failure
+      if(wasDone){ doneMap[id]={by:me,time:new Date().toISOString()}; } else { delete doneMap[id]; }
+      render(); toast('Could not save — check connection');
+    });
+  }
+
+  function openPicker(){
+    var p=document.getElementById('pick'); var n=document.getElementById('names');
+    if(!roster.length){ n.innerHTML='<div class="state">No staff on the roster yet.</div>'; }
+    else{
+      n.innerHTML='';
+      roster.forEach(function(name){
+        var b=document.createElement('button'); b.textContent=name;
+        b.onclick=function(){ me=name; try{localStorage.setItem(NAME_KEY,name);}catch(e){} p.style.display='none'; render(); toast('Hi '+name+' 👋'); };
+        n.appendChild(b);
+      });
+    }
+    p.style.display='flex';
+  }
+
+  document.getElementById('changeName').addEventListener('click',openPicker);
+  document.getElementById('refreshLink').addEventListener('click',function(){ loadState(true); });
+
+  function loadRoster(){
+    return api({action:'roster'}).then(function(res){
+      roster=(res && (res.names||res.roster||res.staff))||[];
+      if(Array.isArray(roster)&&roster.length&&typeof roster[0]==='object'){ roster=roster.map(function(x){return x.name||x.Name;}); }
+    }).catch(function(){ roster=[]; });
+  }
+
+  function loadState(manual){
+    return api({action:'simplestate'}).then(function(res){
+      if(res && res.store) document.getElementById('store').textContent=res.store;
+      tasks=(res && res.tasks)||[];
+      doneMap=(res && res.done)||{};
+      loaded=true; render();
+      if(manual) toast('Up to date');
+    }).catch(function(){
+      if(!loaded){ document.getElementById('list').innerHTML='<div class="state"><div class="big">📡</div>Couldn\'t reach the list. Pull to refresh or tap Refresh.</div>'; }
+      if(manual) toast('Couldn\'t refresh');
+    });
+  }
+
+  // init
+  setDate(); renderWho();
+  Promise.all([loadRoster(), loadState(false)]).then(function(){
+    if(!me) openPicker();
+  });
+  // live-ish: poll teammates' changes
+  setInterval(function(){ if(document.visibilityState==='visible') loadState(false); }, 15000);
+  document.addEventListener('visibilitychange',function(){ if(document.visibilityState==='visible') loadState(false); });
+})();
+</script>
+</body>
+</html>
